@@ -105,6 +105,10 @@
   boot.kernelParams = [
     "nvidia-drm.modeset=1"
     "nvidia-drm.fbdev=1"
+    # The onboard Intel igc NIC (enp11s0) lost its PCIe link on 2026-11-30 and
+    # stayed detached until reboot; disabling ASPM avoids the power-state
+    # transitions that trigger this on I225/I226 controllers.
+    "pcie_aspm=off"
   ];
   # Required by redis (used by containerized workloads, e.g. Nextcloud) to
   # avoid background save/replication failures under low memory conditions.
