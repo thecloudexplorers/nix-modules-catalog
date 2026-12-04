@@ -22,10 +22,10 @@ let
   ironforgeWorkloadAddressIPv4 = "192.168.1.112";
   ironforgeWorkloadHostName = "ironforge.raboes28.nl";
   # Dalaran-2's LAN IP (the Talk HPB), set via a DHCP reservation on the router
-  # (MAC 02:82:d7:f6:23:52, see ../container-2/networking-2.nix).
+  # (MAC 6a:a3:5e:2c:64:f9, see ../container-2/networking-2.nix).
   # Nextcloud contacts the HPB directly instead of looping out through the
   # router via the public DNS record.
-  signalingWorkloadAddressIPv4 = "192.168.1.70";
+  signalingWorkloadAddressIPv4 = "192.168.1.164";
   signalingWorkloadHostName = "talk.raboes28.nl";
 
 in

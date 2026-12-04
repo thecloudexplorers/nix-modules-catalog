@@ -6,12 +6,14 @@ let
   computerId = "bed303ef";
   computerName = "lxc-${workloadName}-${toString workloadNode}";
   ethernetInterfaceName = "eth0";
-  # Fixed MAC address so the DHCP reservation on the router (192.168.1.71)
-  # stays stable. The router's IPv6 forwards target the SLAAC (EUI-64) address
-  # derived from this MAC: 2a02:a441:f08f:0:80:fdff:fe39:9712. Changing the
-  # MAC requires updating the router. If the reservation does not stick, set
-  # the container option `localMacAddress` in container-3.nix instead.
-  ethernetInterfaceMacAddress = "02:80:fd:39:97:12";
+  # The DHCP reservation on the router (192.168.1.210) is bound to the MAC
+  # nspawn generated for this container (52:d9:58:a5:42:3d), which stays stable
+  # across restarts. `networking.interfaces.eth0.macAddress` does not take
+  # effect inside the nspawn container, so it is not set. The router's IPv6
+  # forwards target the SLAAC (EUI-64) address derived from that MAC:
+  # 2a02:a441:f08f:0:50d9:58ff:fea5:423d. If the container is ever recreated
+  # with a new machine name or host machine-id the MAC changes, and the
+  # reservation and forwards must be updated.
   turnPort = 3478;
   turnsPort = 5349;
   # Must match min-port/max-port in ../service-coturn.nix.
@@ -31,7 +33,6 @@ in
     interfaces = {
       "${ethernetInterfaceName}" = {
         name = ethernetInterfaceName;
-        macAddress = ethernetInterfaceMacAddress;
         useDHCP = lib.mkForce true;
         tempAddress = "disabled";
       };

@@ -6,14 +6,15 @@ let
   computerId = "21a6e01c";
   computerName = "lxc-${workloadName}-${toString workloadNode}";
   ethernetInterfaceName = "eth0";
-  # Fixed MAC address so the DHCP reservation on the router (192.168.1.70)
-  # stays stable. Dalaran-1 resolves talk.raboes28.nl to this address, see
-  # ../container-1/networking-1.nix. The router's IPv6 forward for TCP 3478
-  # targets the SLAAC (EUI-64) address derived from this MAC:
-  # 2a02:a441:f08f:0:82:d7ff:fef6:2352. Changing the MAC requires updating
-  # both. If the reservation does not stick, set the container option
-  # `localMacAddress` in container-2.nix instead.
-  ethernetInterfaceMacAddress = "02:82:d7:f6:23:52";
+  # The DHCP reservation on the router (192.168.1.164) is bound to the MAC
+  # nspawn generated for this container (6a:a3:5e:2c:64:f9), which stays stable
+  # across restarts. `networking.interfaces.eth0.macAddress` does not take
+  # effect inside the nspawn container, so it is not set. Dalaran-1 resolves
+  # talk.raboes28.nl to this address, see ../container-1/networking-1.nix. The
+  # router's IPv6 forward for TCP 3478 targets the SLAAC (EUI-64) address
+  # derived from that MAC: 2a02:a441:f08f:0:68a3:5eff:fe2c:64f9. If the
+  # container is ever recreated with a new machine name or host machine-id the
+  # MAC changes, and the reservation and forwards must be updated.
   workloadTCPPorts = [
     3478 # Signaling server (HTTPS/WSS), the only port reachable from outside.
   ];
@@ -38,7 +39,6 @@ in
     interfaces = {
       "${ethernetInterfaceName}" = {
         name = ethernetInterfaceName;
-        macAddress = ethernetInterfaceMacAddress;
         useDHCP = lib.mkForce true;
         tempAddress = "disabled";
       };
