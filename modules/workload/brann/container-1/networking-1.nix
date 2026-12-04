@@ -22,6 +22,12 @@ let
   choAddressIPv4 = "192.168.1.31";
   # Stable SLAAC (EUI-64) address derived from cho-1's MAC.
   choAddressIPv6 = "2a02:a441:f08f:0:38:9aff:fe9f:2ab";
+  # Norgannon-1's LAN IP, set via a DHCP reservation on the router (MAC
+  # 02:68:f1:cb:fd:3b). Open WebUI calls SearXNG at
+  # https://norgannon.raboes28.nl for every web search.
+  norgannonAddressIPv4 = "192.168.1.230";
+  # Stable SLAAC (EUI-64) address derived from norgannon-1's MAC.
+  norgannonAddressIPv6 = "2a02:a441:f08f:0:68:f1ff:fecb:fd3b";
 in
 {
   networking = {
@@ -38,6 +44,8 @@ in
       ${kanidmAddressIPv6} idm.raboes28.nl
       ${choAddressIPv4} ollama.raboes28.nl
       ${choAddressIPv6} ollama.raboes28.nl
+      ${norgannonAddressIPv4} norgannon.raboes28.nl
+      ${norgannonAddressIPv6} norgannon.raboes28.nl
     '';
     interfaces = {
       "${ethernetInterfaceName}" = {

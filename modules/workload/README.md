@@ -12,6 +12,7 @@ service. Per-workload docs and handy commands are in each workload's own README.
 | `cho`        | Ollama                     | [cho](cho/README.md)               |
 | `khadgar`    | Hermes Agent               | [khadgar](khadgar/README.md)       |
 | `brann`      | Open WebUI                 | [brann](brann/README.md)           |
+| `norgannon`  | SearXNG (web search)       | [norgannon](norgannon/README.md)   |
 | `medivh`     | ACME certificates          | [medivh](medivh/README.md)         |
 
 ## Folder structure
@@ -56,6 +57,7 @@ service. Per-workload docs and handy commands are in each workload's own README.
 | `cho`        | [service-ollama.nix](cho/service-ollama.nix)                 | none                                                                |
 | `khadgar`    | [service-hermes-agent.nix](khadgar/service-hermes-agent.nix) | none                                                                |
 | `brann`      | [service-open-webui.nix](brann/service-open-webui.nix)       | none                                                                |
+| `norgannon`  | [service-searx.nix](norgannon/service-searx.nix)             | none                                                                |
 | `medivh`     | [acme/](medivh/acme/)                                        | none                                                                |
 
 Notes:
@@ -78,6 +80,10 @@ Notes:
 - **brann:** Open WebUI is served by `brann-1` on HTTPS port 443 and is also
   exposed to the internet through Baleroc. Login is Kanidm only and needs no
   secret, see its README.
+- **norgannon:** SearXNG is served by `norgannon-1` on HTTPS port 443 for
+  `brann-1` (Open WebUI web search). It has no user authentication, so keep it
+  on the LAN/VPN and do not forward port 443 from the internet. The only secret
+  is its session key in a host managed `searx.env`, see its README.
 - **Subfolders:** only group service files into a subfolder when a workload has
   several of them (as `medivh/acme/`). With one service file, keep it directly in the
   workload folder.

@@ -93,17 +93,17 @@ sudo nixos-container restart brann-1
 - Nginx terminates TLS using the certificate from medivh and proxies to
   `127.0.0.1:8080`, including websockets and without buffering so answers
   stream.
-- Web search uses DuckDuckGo (no API key, so no secret) through the DDGS
-  library, which tries `duckduckgo,brave,yahoo,mojeek,yandex` in that order
-  (`DDGS_BACKEND`) and skips the encyclopedia engines of the `auto` default. It is switched on by
-  default in every new chat (`DEFAULT_MODEL_METADATA`); users can turn it off
-  with the web search toggle in the message box. DuckDuckGo can rate
-  limit scraping, so the result count is 3 and requests run one at a time; if
-  that becomes a problem, run a SearXNG workload and switch
-  `WEB_SEARCH_ENGINE` to `searxng`. Both the web loader and the embedding and
-  retrieval step are bypassed: the model gets only the search result snippets,
-  which is fast but less detailed than full pages. `brann-1` needs internet
-  access to reach DuckDuckGo.
+- Web search uses SearXNG on [norgannon](../norgannon/README.md)
+  (`https://norgannon.raboes28.nl`, no API key, so no secret). `brann-1`
+  resolves it through a static host entry in
+  [container-1/networking-1.nix](container-1/networking-1.nix). It is switched
+  on by default in every new chat (`DEFAULT_MODEL_METADATA`); users can turn it
+  off with the web search toggle in the message box. The result pages are read
+  in full (`BYPASS_WEB_SEARCH_WEB_LOADER` is off), so only 3 results are used,
+  and the text goes to the model directly without an embedding step
+  (`BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL`). The model's own page fetch tool
+  is capped at 12000 characters (`WEB_FETCH_MAX_CONTENT_LENGTH`) to protect the
+  context window on the shared GPU.
 - Every model gets a default system prompt and native tool calling
   (`DEFAULT_MODEL_PARAMS`, `function_calling = "native"`, already the Open WebUI
   default). The prompt caps
@@ -122,7 +122,9 @@ sudo nixos-container restart brann-1
 
 - `/mnt/ssd/brann/1/var/lib/open-webui` stores the database (users, chats),
   uploads, the session signing key and caches. It is mounted at
-  `/var/lib/private/open-webui` because the service runs as a systemd
-  `DynamicUser`; systemd changes the ownership itself when the service starts.
+  `/var/lib/open-webui` and owned by the static uid/gid `568` (the `open-webui`
+  user in [users.nix](users.nix)). The service must not be a `DynamicUser`:
+  the host's tmpfiles rule resets the owner of this directory whenever it
+  reruns, which left a DynamicUser unable to open its database.
 - `/mnt/ssd/medivh/1/var/lib/acme/brann.raboes28.nl` provides the read-only TLS
   certificate.

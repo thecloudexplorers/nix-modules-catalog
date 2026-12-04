@@ -13,11 +13,11 @@ in
       privateUsers = "identity";
       bindMounts = {
         # Persist the Open WebUI state (database, uploads, session secret).
-        # The service uses a systemd DynamicUser with StateDirectory, which
-        # keeps its data in /var/lib/private/<name>, so the mount goes there.
+        # The service runs as the static user from ../users.nix and keeps its
+        # data in its StateDirectory /var/lib/<name>.
         "/${workloadName}-data-lib-${workloadService}" = {
           hostPath = "/mnt/ssd/${workloadName}/${toString workloadNode}/var/lib/${workloadService}";
-          mountPoint = "/var/lib/private/${workloadService}";
+          mountPoint = "/var/lib/${workloadService}";
           isReadOnly = false;
         };
         # Use the centrally managed certificate for the HTTPS proxy.

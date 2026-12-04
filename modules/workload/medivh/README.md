@@ -15,6 +15,7 @@ sudo nixos-container run medivh-1 -- journalctl -u acme-ironforge.raboes28.nl.se
 sudo nixos-container run medivh-1 -- journalctl -u acme-ollama.raboes28.nl.service -n 100 --no-pager
 sudo nixos-container run medivh-1 -- journalctl -u acme-khadgar.raboes28.nl.service -n 100 --no-pager
 sudo nixos-container run medivh-1 -- journalctl -u acme-brann.raboes28.nl.service -n 100 --no-pager
+sudo nixos-container run medivh-1 -- journalctl -u acme-norgannon.raboes28.nl.service -n 100 --no-pager
 sudo nixos-container run medivh-1 -- journalctl -u acme-talk.raboes28.nl.service -n 100 --no-pager
 sudo nixos-container run medivh-1 -- journalctl -u acme-turn.raboes28.nl.service -n 100 --no-pager
 
@@ -29,6 +30,7 @@ sudo nixos-container run medivh-1 -- systemctl start acme-ironforge.raboes28.nl.
 sudo nixos-container run medivh-1 -- systemctl start acme-ollama.raboes28.nl.service
 sudo nixos-container run medivh-1 -- systemctl start acme-khadgar.raboes28.nl.service
 sudo nixos-container run medivh-1 -- systemctl start acme-brann.raboes28.nl.service
+sudo nixos-container run medivh-1 -- systemctl start acme-norgannon.raboes28.nl.service
 sudo nixos-container run medivh-1 -- systemctl start acme-talk.raboes28.nl.service
 sudo nixos-container run medivh-1 -- systemctl start acme-turn.raboes28.nl.service
 
@@ -72,6 +74,8 @@ The ACME configuration lives in [acme/](acme/):
   `khadgar.raboes28.nl`, used by the Hermes Agent HTTPS proxies in `khadgar`.
 - [service-acme-brann.nix](acme/service-acme-brann.nix): certificate for
   `brann.raboes28.nl`, used by the Open WebUI HTTPS proxy in `brann`.
+- [service-acme-norgannon.nix](acme/service-acme-norgannon.nix): certificate for
+  `norgannon.raboes28.nl`, used by the SearXNG HTTPS proxy in `norgannon`.
 - [service-acme-talk.nix](acme/service-acme-talk.nix): certificate for
   `talk.raboes28.nl`, used by the Talk signaling server in `dalaran-2`.
 - [service-acme-turn.nix](acme/service-acme-turn.nix): certificate for
@@ -82,7 +86,7 @@ The ACME configuration lives in [acme/](acme/):
 | Dependency                                                                 | Purpose                                                                      |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | TransIP API credentials                                                    | DNS-01 challenge (`/mnt/ssd/medivh/environments`, `/mnt/ssd/medivh/secrets`) |
-| `dalaran`, `heartstone`, `ironforge`, `baleroc`, `cho`, `khadgar`, `brann` | Consumers of the certificates                                                |
+| `dalaran`, `heartstone`, `ironforge`, `baleroc`, `cho`, `khadgar`, `brann`, `norgannon` | Consumers of the certificates                                                |
 
 ## Persistent data (host bind mounts)
 

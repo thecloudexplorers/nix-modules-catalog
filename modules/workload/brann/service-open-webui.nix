@@ -114,26 +114,27 @@ in
         ENABLE_FOLLOW_UP_GENERATION = "False";
 
         # Web search is off by default in Open WebUI and has no engine until
-        # one is set. DuckDuckGo needs no API key (so no secret in the Nix
-        # store) and is bundled with Open WebUI. It scrapes results, so it can
-        # be rate limited; keep the result count low to stay under that.
+        # one is set. SearXNG on norgannon (https://norgannon.raboes28.nl)
+        # asks many search engines at once and needs no API key, so there is
+        # no secret here. The static host entry for it is in
+        # container-1/networking-1.nix. `<query>` is replaced by Open WebUI.
         ENABLE_WEB_SEARCH = "True";
-        WEB_SEARCH_ENGINE = "duckduckgo";
-        # Engines the DDGS library queries, tried in this order. The default
-        # (`auto`) asks Wikipedia and Grokipedia first, which is a poor fit for
-        # live questions like the weather. With one request at a time (below),
-        # later engines are only used when an earlier one fails or is rate
-        # limited.
-        DDGS_BACKEND = "duckduckgo,brave,yahoo,mojeek,yandex";
-        WEB_SEARCH_RESULT_COUNT = "5";
+        WEB_SEARCH_ENGINE = "searxng";
+        SEARXNG_QUERY_URL = "https://norgannon.${rootDomain}/search?q=<query>";
+        # Few results, because the pages are read in full (below): three pages
+        # already fill a large part of the model's context.
+        WEB_SEARCH_RESULT_COUNT = "3";
         WEB_SEARCH_CONCURRENT_REQUESTS = "1";
-        # Use only the snippets DuckDuckGo returns instead of fetching every
-        # result page, and hand them to the model directly instead of chunking
-        # and embedding them first. This is faster, needs no embedding model
-        # for searches and keeps the prompt small, at the cost of less detail
-        # per result.
-        BYPASS_WEB_SEARCH_WEB_LOADER = "True";
+        # Fetch and read the result pages instead of using only the snippets,
+        # and hand the page text to the model directly instead of chunking and
+        # embedding it first. This needs no embedding model and gives the model
+        # the real content, at the cost of a bigger prompt per search.
+        BYPASS_WEB_SEARCH_WEB_LOADER = "False";
         BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL = "True";
+        # Cap on the text the model's own page fetch tool returns (characters),
+        # so one long page cannot overflow the context window of Ollama on the
+        # shared 16 GB GPU.
+        WEB_FETCH_MAX_CONTENT_LENGTH = "12000";
         # Code interpreter is enabled by default in Open WebUI. The engine is
         # Pyodide, which runs the code in the user's browser instead of on the
         # server, so nothing from a chat executes inside brann-1.
@@ -226,6 +227,18 @@ in
         };
       };
     };
+  };
+
+  # The module runs Open WebUI as a systemd DynamicUser. Use the static user
+  # from users.nix instead, so the bind mounted state directory on the host can
+  # stay owned by a known uid. With a DynamicUser the host rule that creates
+  # the directory reset its owner to root and the service could no longer open
+  # its database. The module sets `DynamicUser = true` without a priority, so a
+  # plain assignment would conflict; mkForce is needed to turn it off.
+  systemd.services.open-webui.serviceConfig = {
+    DynamicUser = lib.mkForce false;
+    User = "open-webui";
+    Group = "open-webui";
   };
 
   # The read-only certificate is shared with medivh's ACME container.

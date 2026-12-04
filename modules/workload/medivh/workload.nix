@@ -12,6 +12,7 @@ in
     ./acme/service-acme-cho.nix
     ./acme/service-acme-khadgar.nix
     ./acme/service-acme-brann.nix
+    ./acme/service-acme-norgannon.nix
     ./acme/service-acme-talk.nix
     ./acme/service-acme-turn.nix
   ]

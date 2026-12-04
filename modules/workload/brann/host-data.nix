@@ -8,14 +8,16 @@ let
 in
 {
   systemd.tmpfiles.rules = [
-    # Open WebUI runs as a systemd DynamicUser, so its uid is not known here.
-    # systemd chowns the state directory to that user when the service starts,
-    # which means root-only is enough on the host. It holds the SQLite database
-    # (users, chats), uploads and the secret key that signs login sessions, so
-    # nobody else needs access. There is deliberately no `z` rule: it would
-    # reset the owner to root whenever tmpfiles reruns (for example on a
-    # switch), and the running service could then no longer open its database.
-    "d /mnt/ssd/${workloadName}/${toString workloadNode}/var/lib/${workloadService} 0700 root root -"
+    # Open WebUI state: the SQLite database (users, chats), uploads and the
+    # secret key that signs login sessions, so nobody but the service needs
+    # access. 568 is the static uid/gid of the open-webui user in users.nix. It
+    # has to be static: tmpfiles resets the owner of this directory whenever it
+    # reruns (for example on a switch), which broke the database when the
+    # service ran as a DynamicUser.
+    "d /mnt/ssd/${workloadName}/${toString workloadNode}/var/lib/${workloadService} 0700 568 568 -"
+    # Hand over files created earlier by the DynamicUser (a different uid).
+    # Only the owner is touched, the modes inside are left alone.
+    "Z /mnt/ssd/${workloadName}/${toString workloadNode}/var/lib/${workloadService} - 568 568 -"
     # The ACME workload (medivh) writes the certificate here. Creating the
     # directory up front lets brann-1 start before the first certificate has
     # been issued: the bind mount fails to start the container otherwise. The
