@@ -62,8 +62,11 @@ sudo nixos-container restart norgannon-1
 ## What runs here
 
 - SearXNG is the nixpkgs `services.searx` module, configured through
-  [service-searx.nix](service-searx.nix). It starts from the default engine set.
-  The secret key is substituted from `searx.env` at start.
+  [service-searx.nix](service-searx.nix). It starts from the default engine set,
+  with Brave, DuckDuckGo, Startpage, Qwant and Yahoo disabled (they CAPTCHA,
+  rate-limit or deny the home IP) and Mojeek, Bing, Wikipedia and Google enabled. If an
+  engine gets blocked, check `unresponsive_engines` in a JSON search result and
+  adjust the list. The secret key is substituted from `searx.env` at start.
 - Nginx terminates TLS using the certificate from medivh and proxies to
   `127.0.0.1:8888`.
 - `norgannon-1` needs internet access to reach the search engines.

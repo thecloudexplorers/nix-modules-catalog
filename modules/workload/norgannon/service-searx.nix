@@ -52,6 +52,34 @@ in
           "html"
           "json"
         ];
+        # Engines are merged by name into the defaults. Brave, DuckDuckGo,
+        # Startpage, Qwant and Yahoo rate-limit, CAPTCHA or deny the home IP, so
+        # they are switched off and engines that tolerate it are switched on.
+        engines =
+          map
+            (name: {
+              inherit name;
+              disabled = true;
+            })
+            [
+              "brave"
+              "duckduckgo"
+              "startpage"
+              "qwant"
+              "yahoo"
+            ]
+          ++
+            map
+              (name: {
+                inherit name;
+                disabled = false;
+              })
+              [
+                "mojeek"
+                "bing"
+                "wikipedia"
+                "google"
+              ];
       };
     };
 
