@@ -3,6 +3,10 @@
 result
 result-*
 
+titan
+titan-*
+
+
 # Ignore automatically generated direnv output
 .direnv
 

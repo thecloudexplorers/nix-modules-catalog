@@ -1,6 +1,13 @@
 # dalaran
 
-Nextcloud (container `dalaran-1`), served over HTTPS by a local nginx.
+Nextcloud (container `dalaran-1`), served over HTTPS by a local nginx, plus the
+Nextcloud Talk high performance backend (HPB) in `dalaran-2` and `dalaran-3`.
+
+| Node        | Runs                                   | LAN IP         | MAC                 |
+| ----------- | -------------------------------------- | -------------- | ------------------- |
+| `dalaran-1` | Nextcloud                              | `192.168.1.69` | `7a:1e:46:b4:6f:11` |
+| `dalaran-2` | NATS + `nextcloud-spreed-signaling`    | `192.168.1.70` | `02:82:d7:f6:23:52` |
+| `dalaran-3` | coturn (STUN/TURN)                     | `192.168.1.71` | `02:80:fd:39:97:12` |
 
 ## Handy commands
 
@@ -47,6 +54,16 @@ sudo nixos-container run dalaran-1 -- sudo -u nextcloud nextcloud-occ db:add-mis
 
 # Container lifecycle (avoid unless recovering; see docs/go-horse-container-commands.md)
 sudo nixos-container restart dalaran-1
+
+# Talk HPB
+sudo nixos-container run dalaran-2 -- journalctl -u nextcloud-spreed-signaling.service -f
+sudo nixos-container run dalaran-2 -- journalctl -u nats.service -f
+sudo nixos-container run dalaran-3 -- journalctl -u coturn.service -f
+sudo nixos-container run dalaran-1 -- journalctl -u nextcloud-talk-setup.service -n 50 --no-pager
+sudo nixos-container run dalaran-1 -- sudo -u nextcloud nextcloud-occ talk:signaling:list
+sudo nixos-container run dalaran-1 -- sudo -u nextcloud nextcloud-occ talk:stun:list
+sudo nixos-container run dalaran-1 -- sudo -u nextcloud nextcloud-occ talk:turn:list
+curl -i https://talk.raboes28.nl:3478/api/v1/welcome
 ```
 
 ## What runs here
@@ -70,6 +87,25 @@ sudo nixos-container restart dalaran-1
   that runs AI tasks immediately. Without it, tasks wait for the 5 minute cron
   run and the Assistant appears to hang.
 - **ffmpeg** on the cron `PATH` for video previews.
+- **`nextcloud-talk-setup`** oneshot service that (re)registers the Talk
+  signaling server, STUN server and TURN servers with `occ` on every boot, using
+  the secrets in `/tmp/dalaran-hpb`. It does not need the HPB to be up.
+
+### Talk HPB (`dalaran-2`, `dalaran-3`)
+
+- **`dalaran-2`**: [service-nats.nix](service-nats.nix) (NATS on loopback only,
+  no firewall entry) and [service-signaling.nix](service-signaling.nix)
+  (`nextcloud-spreed-signaling` on TCP 3478 with TLS from the `talk` certificate,
+  no reverse proxy). It has two backends: the local Nextcloud and the federation
+  peer `https://nextcloud.bearman.nl`.
+- **`dalaran-3`**: [service-coturn.nix](service-coturn.nix) (STUN/TURN on 3478,
+  TURN over TLS on 5349, relay UDP range 49152-49252, REST API shared secret).
+- **Signaling only, no Janus.** Calls with more than about 4 participants stay
+  peer to peer. Adding Janus later needs `mcu.type = "janus"` and a Janus node.
+- **No `external-ip` for coturn.** IPv6 relaying works without it. IPv4 relaying
+  behind NAT may not; add `external-ip` once the public IPv4 is known.
+- Nextcloud's own 3478 ports were removed; Talk traffic no longer touches
+  `dalaran-1`.
 
 ## Dependencies
 
@@ -78,6 +114,7 @@ sudo nixos-container restart dalaran-1
 | PostgreSQL       | `ironforge` (`ironforge.raboes28.nl:5432`) | Database           |
 | Kanidm           | `heartstone` (`idm.raboes28.nl`)           | SSO login          |
 | ACME certificate | `medivh` (read-only mount)                 | TLS                |
+| ACME certs (HPB) | `medivh` (`talk.`/`turn.raboes28.nl`)      | HPB TLS            |
 | Reverse proxy    | `baleroc`                                  | Public entry point |
 | Ollama           | `cho` (`ollama.raboes28.nl`)               | Assistant AI       |
 
@@ -85,8 +122,83 @@ sudo nixos-container restart dalaran-1
 
 - `/mnt/ssd/dalaran/1/var/lib/nextcloud` is the Nextcloud home.
 - `/mnt/zdata/dalaran/1/var/lib/nextcloud/data` holds user data.
-- `/mnt/ssd/dalaran/1/secrets/{admin,oidc}` holds the admin password and the
-  OIDC client secret.
+- `/mnt/ssd/dalaran/1/secrets/{admin,oidc,hpb}` holds the admin password, the
+  OIDC client secret and the Talk HPB secrets.
+- `/mnt/ssd/dalaran/2/var/lib/nextcloud-spreed-signaling` is the signaling state.
+- `/mnt/ssd/dalaran/2/secrets/signaling` and `/mnt/ssd/dalaran/3/secrets/turn`
+  hold the HPB secrets of those nodes.
+
+## Talk HPB setup
+
+### Secrets (once, on the host)
+
+The directories are created by `host-data.nix` (mode `0700 root`) when the
+configuration is activated, so run `nixos-rebuild switch` first. The new
+services stay failed until the files exist; restart the containers afterwards.
+Run all commands in one shell, since `$BACKEND` and `$TURN` are shell
+variables. Files are
+plain text, one value each, owned by root and mode `0600`. Generate each shared
+value once and copy it to every node that lists it.
+
+```bash
+gen() { openssl rand -hex 32; }
+BACKEND=$(gen); TURN=$(gen)
+
+# dalaran-1 (must equal dalaran-2's backend-secret and turn-secret)
+echo -n "$BACKEND" | sudo tee /mnt/ssd/dalaran/1/secrets/hpb/backend-secret >/dev/null
+echo -n "$TURN"    | sudo tee /mnt/ssd/dalaran/1/secrets/hpb/turn-secret >/dev/null
+
+# dalaran-2
+S=/mnt/ssd/dalaran/2/secrets/signaling
+echo -n "$BACKEND"         | sudo tee $S/backend-secret >/dev/null
+echo -n "$TURN"            | sudo tee $S/turn-secret >/dev/null
+openssl rand -hex 32       | sudo tee $S/internalsecret >/dev/null
+openssl rand -hex 32       | sudo tee $S/session-hashkey >/dev/null   # 32 or 64 bytes
+openssl rand -hex 16       | sudo tee $S/session-blockkey >/dev/null  # 16, 24 or 32 bytes
+openssl rand -hex 32       | sudo tee $S/turn-apikey >/dev/null       # required by the module, unused without an MCU
+# Federation: must equal oc_trusted_servers.shared_secret on both Nextclouds.
+echo -n "<shared secret>"  | sudo tee $S/federation-secret >/dev/null
+
+# dalaran-3 (must equal the TURN secret above)
+echo -n "$TURN" | sudo tee /mnt/ssd/dalaran/3/secrets/turn/turn-secret >/dev/null
+
+sudo chmod 0600 /mnt/ssd/dalaran/*/secrets/{hpb,signaling,turn}/*
+```
+
+### Network (router and DNS)
+
+- DHCP reservations: `dalaran-2` `192.168.1.70` (MAC `02:82:d7:f6:23:52`),
+  `dalaran-3` `192.168.1.71` (MAC `02:80:fd:39:97:12`). If the reservation does
+  not match, the `macAddress` option did not apply inside the container; set the
+  container option `localMacAddress` instead.
+- Public DNS: `talk.raboes28.nl` and `turn.raboes28.nl` to the public IP(s).
+- Port forwards (IPv4 to the LAN IP, IPv6 firewall rules to the EUI-64 address):
+  - TCP 3478 to `dalaran-2` (IPv6 `2a02:a441:f08f:0:82:d7ff:fef6:2352`).
+  - TCP+UDP 3478, TCP+UDP 5349 and UDP 49152-49252 to `dalaran-3`
+    (IPv6 `2a02:a441:f08f:0:80:fdff:fe39:9712`).
+  - Remove any old forward of port 3478 to `dalaran-1`.
+- Let `medivh` issue the certificates: restart `medivh-1` or run
+  `systemctl start acme-talk.raboes28.nl.service acme-turn.raboes28.nl.service`
+  there, then restart `dalaran-2` and `dalaran-3` so they pick them up.
+
+### Federation with `nextcloud.bearman.nl`
+
+The peer backend is registered in [service-signaling.nix](service-signaling.nix)
+with the `federation-secret`. Both Nextcloud instances must also trust each
+other with that same secret, see
+[nextcloud-talk-federation.md](https://github.com/thecloudexplorers/nix-modules-catalog/blob/main/docs/nextcloud-talk-federation.md)
+(`oc_trusted_servers` pairing, `allow_local_remote_servers`). The peer's
+hostnames may need an `extraHosts` entry in `dalaran-2` if they do not resolve
+inside the container.
+
+### Verify
+
+- `curl -i https://talk.raboes28.nl:3478/api/v1/welcome` returns `200` with the
+  server version.
+- `occ talk:signaling:list`, `talk:stun:list` and `talk:turn:list` show the
+  `talk.`/`turn.` entries.
+- Talk's administration page shows the HPB as connected; a call between two
+  external clients succeeds.
 
 ## Notes
 

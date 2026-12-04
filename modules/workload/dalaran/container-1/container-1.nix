@@ -46,6 +46,13 @@ in
           mountPoint = "/tmp/${workloadName}-oidc";
           isReadOnly = true;
         };
+        # Talk HPB shared secrets that "nextcloud-talk-setup" registers with
+        # occ (backend-secret and turn-secret), see README.md.
+        "/${workloadName}-secrets-hpb-${workloadService}" = {
+          hostPath = "/mnt/ssd/${workloadName}/${toString workloadNode}/secrets/hpb";
+          mountPoint = "/tmp/${workloadName}-hpb";
+          isReadOnly = true;
+        };
       };
       privateNetwork = true;
       hostBridge = "br0";
@@ -58,6 +65,7 @@ in
 
             # Workload specific configurations
             ../workload.nix
+            ../service-nextcloud.nix
 
             # Container instance specific configurations
             ./networking-1.nix

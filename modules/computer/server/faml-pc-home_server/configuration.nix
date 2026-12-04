@@ -36,6 +36,8 @@
     ../../../workload/ironforge/container-1/container-1.nix
     ../../../workload/dalaran/host-data.nix
     ../../../workload/dalaran/container-1/container-1.nix
+    ../../../workload/dalaran/container-2/container-2.nix
+    ../../../workload/dalaran/container-3/container-3.nix
     ../../../workload/baleroc/container-1/container-1.nix
     ../../../workload/cho/host-data.nix
     ../../../workload/cho/container-1/container-1.nix

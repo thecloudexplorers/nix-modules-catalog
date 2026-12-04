@@ -15,6 +15,8 @@ sudo nixos-container run medivh-1 -- journalctl -u acme-ironforge.raboes28.nl.se
 sudo nixos-container run medivh-1 -- journalctl -u acme-ollama.raboes28.nl.service -n 100 --no-pager
 sudo nixos-container run medivh-1 -- journalctl -u acme-khadgar.raboes28.nl.service -n 100 --no-pager
 sudo nixos-container run medivh-1 -- journalctl -u acme-brann.raboes28.nl.service -n 100 --no-pager
+sudo nixos-container run medivh-1 -- journalctl -u acme-talk.raboes28.nl.service -n 100 --no-pager
+sudo nixos-container run medivh-1 -- journalctl -u acme-turn.raboes28.nl.service -n 100 --no-pager
 
 # Overview of the certificate services and renewal timers
 sudo nixos-container run medivh-1 -- systemctl list-units 'acme-*'
@@ -27,6 +29,8 @@ sudo nixos-container run medivh-1 -- systemctl start acme-ironforge.raboes28.nl.
 sudo nixos-container run medivh-1 -- systemctl start acme-ollama.raboes28.nl.service
 sudo nixos-container run medivh-1 -- systemctl start acme-khadgar.raboes28.nl.service
 sudo nixos-container run medivh-1 -- systemctl start acme-brann.raboes28.nl.service
+sudo nixos-container run medivh-1 -- systemctl start acme-talk.raboes28.nl.service
+sudo nixos-container run medivh-1 -- systemctl start acme-turn.raboes28.nl.service
 
 # Check expiry of the issued certificates
 sudo openssl x509 -noout -subject -enddate -in /mnt/ssd/medivh/1/var/lib/acme/nextcloud.raboes28.nl/cert.pem
@@ -35,6 +39,8 @@ sudo openssl x509 -noout -subject -enddate -in /mnt/ssd/ironforge/1/var/lib/post
 sudo openssl x509 -noout -subject -enddate -in /mnt/ssd/medivh/1/var/lib/acme/ollama.raboes28.nl/cert.pem
 sudo openssl x509 -noout -subject -enddate -in /mnt/ssd/medivh/1/var/lib/acme/khadgar.raboes28.nl/cert.pem
 sudo openssl x509 -noout -subject -enddate -in /mnt/ssd/medivh/1/var/lib/acme/brann.raboes28.nl/cert.pem
+sudo openssl x509 -noout -subject -enddate -in /mnt/ssd/medivh/1/var/lib/acme/talk.raboes28.nl/cert.pem
+sudo openssl x509 -noout -subject -enddate -in /mnt/ssd/medivh/1/var/lib/acme/turn.raboes28.nl/cert.pem
 
 # ACME credentials (read-only mounts from the host)
 ls -la /mnt/ssd/medivh/environments /mnt/ssd/medivh/secrets
@@ -66,6 +72,10 @@ The ACME configuration lives in [acme/](acme/):
   `khadgar.raboes28.nl`, used by the Hermes Agent HTTPS proxies in `khadgar`.
 - [service-acme-brann.nix](acme/service-acme-brann.nix): certificate for
   `brann.raboes28.nl`, used by the Open WebUI HTTPS proxy in `brann`.
+- [service-acme-talk.nix](acme/service-acme-talk.nix): certificate for
+  `talk.raboes28.nl`, used by the Talk signaling server in `dalaran-2`.
+- [service-acme-turn.nix](acme/service-acme-turn.nix): certificate for
+  `turn.raboes28.nl`, used by coturn in `dalaran-3`.
 
 ## Dependencies
 

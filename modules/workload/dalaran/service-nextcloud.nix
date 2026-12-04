@@ -17,7 +17,6 @@ let
   workloadServiceDataFolder = "/var/lib/${workloadService}/data";
   workloadServiceFolder = "/var/lib/${workloadService}";
   workloadServicePort = 443;
-  workloadServiceTalkPort = 3478;
   workloadServiceAddressIPv4 = "0.0.0.0";
   workloadServiceAddressIPv6 = "::";
   # Baleroc-1 (public facing reverse proxy). The IPv4 address is set via a DHCP
@@ -42,6 +41,17 @@ let
   # request ends with finish_reason "length" and an empty answer, which the
   # Assistant shows as a blank reply. Leave room for reasoning plus the answer.
   ollamaMaxTokens = 8192;
+  # Talk HPB, see README.md. The secrets are host-managed files in the bind
+  # mounted /tmp/dalaran-hpb, loaded as systemd credentials so only the setup
+  # unit reads them.
+  hpbSecretsFolder = "/tmp/${workloadName}-hpb";
+  hpbBackendSecretFile = "${hpbSecretsFolder}/backend-secret";
+  hpbTurnSecretFile = "${hpbSecretsFolder}/turn-secret";
+  talkHostName = "talk.${rootDomain}";
+  talkPort = 3478;
+  turnHostName = "turn.${rootDomain}";
+  turnPort = 3478;
+  turnsPort = 5349;
 in
 {
   environment.systemPackages = with pkgs; [
@@ -86,6 +96,10 @@ in
           "${proxyAddressIPv6}"
         ];
         overwriteprotocol = "https";
+        # Explicit, together with overwriteprotocol and overwrite.cli.url below,
+        # so federation requests (Talk HPB, federated shares) always carry the
+        # public URL instead of a derived one.
+        overwritehost = workloadHostName;
         # Unique ID of this PHP server. Only really needed when several PHP
         # servers share one Nextcloud instance (load balancing), but setting it
         # silences the "Configuration server ID" setup check. Any unique
@@ -265,14 +279,14 @@ in
     };
   };
 
+  # Talk signaling and TURN (3478) are served by dalaran-2 and dalaran-3, so
+  # this container only serves HTTPS.
   networking.firewall.allowedTCPPorts = [
     workloadServicePort
-    workloadServiceTalkPort
   ];
 
   networking.firewall.allowedUDPPorts = [
     workloadServicePort
-    workloadServiceTalkPort
   ];
 
   systemd.services."${workloadService}" = {
@@ -346,6 +360,55 @@ in
       Type = "oneshot";
       LoadCredential = [
         "oidc-client-secret:${oidcClientSecretFile}"
+      ]
+      ++ config.systemd.services.nextcloud-cron.serviceConfig.LoadCredential;
+      inherit (config.systemd.services.nextcloud-cron.serviceConfig) User KillMode;
+    };
+  };
+
+  # Registers/updates the Talk HPB (signaling server in dalaran-2, STUN/TURN in
+  # dalaran-3) so Talk uses it instead of the built-in PHP signaling. Runs on
+  # every boot to reconcile drift; the occ commands are made idempotent below.
+  # The secrets are host-managed, see README.md.
+  systemd.services.nextcloud-talk-setup = {
+    description = "Configure Nextcloud Talk for the high performance backend";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "nextcloud-setup.service" ];
+    requires = [ "nextcloud-setup.service" ];
+    script =
+      let
+        occ = lib.getExe config.services.nextcloud.occ;
+      in
+      ''
+        # talk:signaling:add has no duplicate check (it appends blindly), so
+        # delete first; the delete succeeds when nothing matches. --verify makes
+        # Talk validate the HPB TLS certificate.
+        ${occ} talk:signaling:delete "https://${talkHostName}:${toString talkPort}"
+        ${occ} talk:signaling:add --verify "https://${talkHostName}:${toString talkPort}" \
+          "$(cat "$CREDENTIALS_DIRECTORY/hpb-backend-secret")"
+
+        # STUN discovery. talk:stun:add fails when the server already exists,
+        # so only add when missing. Never delete it: removing the last STUN
+        # server makes Talk fall back to the public stun.nextcloud.com.
+        if ! ${occ} talk:stun:list | grep -qF "${turnHostName}:${toString turnPort}"; then
+          ${occ} talk:stun:add "${turnHostName}:${toString turnPort}"
+        fi
+
+        # TURN relay. The secret is the coturn REST API shared secret; Talk
+        # mints time-limited credentials from it. Delete then add refreshes the
+        # stored secret when it changes.
+        ${occ} talk:turn:delete turn "${turnHostName}:${toString turnPort}" udp,tcp
+        ${occ} talk:turn:add turn "${turnHostName}:${toString turnPort}" udp,tcp \
+          --secret "$(cat "$CREDENTIALS_DIRECTORY/hpb-turn-secret")"
+        ${occ} talk:turn:delete turns "${turnHostName}:${toString turnsPort}" tcp
+        ${occ} talk:turn:add turns "${turnHostName}:${toString turnsPort}" tcp \
+          --secret "$(cat "$CREDENTIALS_DIRECTORY/hpb-turn-secret")"
+      '';
+    serviceConfig = {
+      Type = "oneshot";
+      LoadCredential = [
+        "hpb-backend-secret:${hpbBackendSecretFile}"
+        "hpb-turn-secret:${hpbTurnSecretFile}"
       ]
       ++ config.systemd.services.nextcloud-cron.serviceConfig.LoadCredential;
       inherit (config.systemd.services.nextcloud-cron.serviceConfig) User KillMode;

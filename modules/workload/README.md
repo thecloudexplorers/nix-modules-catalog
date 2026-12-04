@@ -6,7 +6,7 @@ service. Per-workload docs and handy commands are in each workload's own README.
 | Workload     | Runs                       | README                             |
 | ------------ | -------------------------- | ---------------------------------- |
 | `baleroc`    | nginx reverse proxy        | [baleroc](baleroc/README.md)       |
-| `dalaran`    | Nextcloud                  | [dalaran](dalaran/README.md)       |
+| `dalaran`    | Nextcloud + Talk HPB       | [dalaran](dalaran/README.md)       |
 | `heartstone` | Kanidm (identity provider) | [heartstone](heartstone/README.md) |
 | `ironforge`  | PostgreSQL                 | [ironforge](ironforge/README.md)   |
 | `cho`        | Ollama                     | [cho](cho/README.md)               |
@@ -50,7 +50,7 @@ service. Per-workload docs and handy commands are in each workload's own README.
 | Workload     | Shared service config                                        | Node specific service config                                        |
 | ------------ | ------------------------------------------------------------ | ------------------------------------------------------------------- |
 | `baleroc`    | [service-nginx.nix](baleroc/service-nginx.nix)               | none                                                                |
-| `dalaran`    | [service-nextcloud.nix](dalaran/service-nextcloud.nix)       | none                                                                |
+| `dalaran`    | [service-nextcloud.nix](dalaran/service-nextcloud.nix), [service-nats.nix](dalaran/service-nats.nix), [service-signaling.nix](dalaran/service-signaling.nix), [service-coturn.nix](dalaran/service-coturn.nix) | none (one service per node, imported by its `container-<N>.nix`) |
 | `heartstone` | [service-kanidm.nix](heartstone/service-kanidm.nix)          | [service-kanidm-1.nix](heartstone/container-1/service-kanidm-1.nix) |
 | `ironforge`  | [service-postgresql.nix](ironforge/service-postgresql.nix)   | none                                                                |
 | `cho`        | [service-ollama.nix](cho/service-ollama.nix)                 | none                                                                |
