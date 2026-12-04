@@ -75,8 +75,8 @@ sudo nixos-container restart brann-1
 - Open WebUI is the nixpkgs `services.open-webui` module, configured through
   [service-open-webui.nix](service-open-webui.nix).
 - Models: Ollama on [cho](../cho/README.md) (`https://ollama.raboes28.nl`) is the
-  only backend; the OpenAI connection is off. `gemma4:26b` is the default, like
-  for Hermes and the Nextcloud Assistant, so it is usually already loaded.
+  only backend; the OpenAI connection is off. `gemma4:12b` is the default, like
+  for Hermes, so it is usually already loaded.
   `brann-1` resolves `ollama.raboes28.nl` through a static host entry in
   [container-1/networking-1.nix](container-1/networking-1.nix).
 - The GPU is shared with Hermes and the Nextcloud Assistant. Ollama keeps one
@@ -94,7 +94,7 @@ sudo nixos-container restart brann-1
   `127.0.0.1:8080`, including websockets and without buffering so answers
   stream.
 - Web search uses DuckDuckGo (no API key, so no secret) through the DDGS
-  library, which tries `duckduckgo,brave,bing,google,yahoo,mojeek` in that order
+  library, which tries `duckduckgo,brave,yahoo,mojeek,yandex` in that order
   (`DDGS_BACKEND`) and skips the encyclopedia engines of the `auto` default. It is switched on by
   default in every new chat (`DEFAULT_MODEL_METADATA`); users can turn it off
   with the web search toggle in the message box. DuckDuckGo can rate
@@ -104,6 +104,14 @@ sudo nixos-container restart brann-1
   retrieval step are bypassed: the model gets only the search result snippets,
   which is fast but less detailed than full pages. `brann-1` needs internet
   access to reach DuckDuckGo.
+- Every model gets a default system prompt and native tool calling
+  (`DEFAULT_MODEL_PARAMS`, `function_calling = "native"`, already the Open WebUI
+  default). The prompt caps
+  web searches at two per question, forbids answering live facts from memory
+  and asks for an honest "could not verify" instead of invented numbers. A
+  system prompt set per model in Admin Panel > Models overrides it. Open WebUI
+  keeps `DEFAULT_MODEL_PARAMS` in its database once changed in the admin UI, and
+  that stored value then wins over the Nix setting.
 - The code interpreter is on by default in every new chat
   (`DEFAULT_MODEL_METADATA`) and uses Pyodide, so code runs in the user's
   browser, not on the server. Users can turn it off per chat.

@@ -3,10 +3,6 @@
     nixpkgs.url = "nixpkgs/nixos-26.05";
     # Load the community driven NixOS hardware definitions
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
-    nixos-generators = {
-      url = "github:nix-community/nixos-generators";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # NOTE: Ensure disko is here to get filesystem information into the flake
     disko = {
       url = "github:nix-community/disko/master";
@@ -17,14 +13,16 @@
       url = "github:nix-community/lanzaboote/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Load the community driven NixOS common definitions
-    nixos-common = {
-      url = "github:thecloudexplorers/nixos-common/main";
+    # Load the community driven NixOS common module catalog
+    nix-modules-catalog = {
+      url = "github:thecloudexplorers/nix-modules-catalog/main";
     };
+    # Manage per-user configuration (dotfiles, programs) declaratively
     home-manager = {
       url = "github:nix-community/home-manager/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Manage KDE Plasma desktop settings through home-manager
     plasma-manager = {
       url = "github:nix-community/plasma-manager";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -39,40 +37,41 @@
     {
       self,
       nixpkgs,
-      nixos-generators,
       nixos-hardware,
       disko,
-      nixos-common,
+      nix-modules-catalog,
       home-manager,
       plasma-manager,
       ...
     }:
     {
+      # The ISOs are built with plain nixosSystem; the generator modules import
+      # the nixpkgs installer profiles that provide `isoImage`.
       packages.x86_64-linux = {
-        usbInstallerMinimal = nixos-generators.nixosGenerate {
-          system = "x86_64-linux";
-          modules = [
-            {
-              # Pin nixpkgs to the flake input, so that the packages installed
-              # come from the flake inputs.nixpkgs.url.
-              nix.registry.nixpkgs.flake = nixpkgs;
-            }
-            ./generators/installation/minimal.nix
-          ];
-          format = "iso";
-        };
-        usbInstallerFull = nixos-generators.nixosGenerate {
-          system = "x86_64-linux";
-          modules = [
-            {
-              # Pin nixpkgs to the flake input, so that the packages installed
-              # come from the flake inputs.nixpkgs.url.
-              nix.registry.nixpkgs.flake = nixpkgs;
-            }
-            ./generators/installation/full.nix
-          ];
-          format = "iso";
-        };
+        usbInstallerMinimal =
+          (nixpkgs.lib.nixosSystem {
+            system = "x86_64-linux";
+            modules = [
+              {
+                # Pin nixpkgs to the flake input, so that the packages installed
+                # come from the flake inputs.nixpkgs.url.
+                nix.registry.nixpkgs.flake = nixpkgs;
+              }
+              ./generators/installation/minimal.nix
+            ];
+          }).config.system.build.isoImage;
+        usbInstallerFull =
+          (nixpkgs.lib.nixosSystem {
+            system = "x86_64-linux";
+            modules = [
+              {
+                # Pin nixpkgs to the flake input, so that the packages installed
+                # come from the flake inputs.nixpkgs.url.
+                nix.registry.nixpkgs.flake = nixpkgs;
+              }
+              ./generators/installation/full.nix
+            ];
+          }).config.system.build.isoImage;
       };
       # Provide a project-local Nix development environment for editor tooling.
       # This ensures VS Code/Nix IDE has a stable `nixd` LSP server and
@@ -116,8 +115,9 @@
             nixos-hardware.nixosModules.common-gpu-amd
             nixos-hardware.nixosModules.common-pc
             nixos-hardware.nixosModules.common-pc-ssd
-            # Load nixos-common modules
-            nixos-common.nixosModules.secure-boot-tpm
+            # Load nix-modules-catalog modules
+            nix-modules-catalog.nixosModules.nix-base
+            nix-modules-catalog.nixosModules.secure-boot-tpm
             # Load the various modules through the configuration.nix imports
             ./modules/computer/server/faml-pc-home_server/configuration.nix
           ];

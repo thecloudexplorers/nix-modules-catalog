@@ -26,10 +26,6 @@
     ./disko-config.nix
     ./networking.nix
 
-    ## Import Nix modules with generic settings for all computers.
-    # These are all 'nix' settings, such as nix store optimisation.
-    ../../../nix/settings.nix
-
     ## Workloads to be hosted on this server
     # Import all containers here
     ../../../workload/medivh/host-data.nix
@@ -109,6 +105,10 @@
   boot.kernelParams = [
     "nvidia-drm.modeset=1"
     "nvidia-drm.fbdev=1"
+    # The onboard Intel igc NIC (enp11s0) lost its PCIe link on 2026-11-30 and
+    # stayed detached until reboot; disabling ASPM avoids the power-state
+    # transitions that trigger this on I225/I226 controllers.
+    "pcie_aspm=off"
   ];
   # Required by redis (used by containerized workloads, e.g. Nextcloud) to
   # avoid background save/replication failures under low memory conditions.
@@ -140,10 +140,11 @@
     "nl_NL.UTF-8/UTF-8"
   ];
 
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
-  ];
+  # Tune the nix-base module from nix-modules-catalog (loaded in flake.nix).
+  tce.modules.nixBase = {
+    # Keep the previous 500 MiB buffer instead of the module's 256 MiB default.
+    downloadBufferSize = 524288000;
+  };
 
   hardware.bluetooth = {
     enable = true;
@@ -611,5 +612,4 @@
   #
   # For more information, see `man configuration.nix` or https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion .
   system.stateVersion = stateVersion; # Did you read the comment?
-  system.autoUpgrade.channel = "https://nixos.org/channels/nixos-26.05/";
 }
