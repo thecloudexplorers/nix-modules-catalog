@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 
@@ -58,6 +59,21 @@ in
       type = lib.types.bool;
       default = true;
       description = "Enable the Forgejo git forge module.";
+    };
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.forgejo-lts;
+      description = ''
+        Forgejo package to deploy. Defaults to the LTS package
+        (`pkgs.forgejo-lts`), which receives critical bugfixes and security
+        fixes for about 15 months and no breaking changes within the major
+        version — recommended for production instances. Set this to
+        `pkgs.forgejo` (or another version) to run the latest stable release
+        instead; note that each non-LTS major is supported for only about
+        three months and may contain breaking changes, so read the release
+        notes before switching.
+      '';
     };
 
     domain = lib.mkOption {
@@ -543,6 +559,7 @@ in
   config = lib.mkIf cfg.enable {
     services.forgejo = {
       enable = true;
+      package = cfg.package;
       user = cfg.user;
       group = cfg.group;
       stateDir = cfg.stateDir;

@@ -175,6 +175,20 @@ tce.modules.forgejo = {
 };
 ```
 
+### Package version: LTS by default
+
+By default the module runs the LTS package (`pkgs.forgejo-lts`), which
+receives critical and security fixes for roughly 15 months and no breaking
+changes within its major version — the recommended choice for a production
+instance. Consumers who want the newest features can switch to the latest
+stable package; note that each non-LTS major only receives about three
+months of support and may include breaking changes, so read the release
+notes before upgrading:
+
+```nix
+tce.modules.forgejo.package = pkgs.forgejo; # latest stable instead of LTS
+```
+
 TLS certificates are expected at the ACME convention
 `/var/lib/acme/<domain>/{cert.pem,key.pem}` (override via `tls.certFile` /
 `tls.keyFile`). The reverse proxy is engine-neutral: both Caddy and nginx
