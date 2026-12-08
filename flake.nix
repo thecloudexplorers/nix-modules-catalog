@@ -14,6 +14,7 @@
 			localization-en_nl_utf8 = import ./modules/localization/en_nl/utf8;
 			localization-nl_nl = import ./modules/localization/nl_nl;
       secure-boot-tpm = import ./modules/boot/secure-boot-tpm.nix;
+			forgejo = import ./modules/services/forgejo.nix;
 		};
 	};
 }
