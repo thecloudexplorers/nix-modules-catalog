@@ -52,6 +52,8 @@ platform/unfree defaults (`nix-base` module).
 - **User:** Defaultizing system accounts with automatic UID/GID mapping.
 - **IDM:** Kanidm integrations.
 - **Networking:** Dedicated profiles for standardized connectivity.
+- **Services:** Forgejo git forge served over TLS behind a reverse proxy —
+Caddy or nginx, the consumer's choice (`forgejo` module).
 
 ### 2. Provisioning (`/provisioning`)
 
@@ -145,6 +147,62 @@ nix-modules-catalog.nixosModules.nix-base
 # };
 ```
 
+## Forgejo Git Forge
+
+The `forgejo` module deploys a Forgejo instance served over TLS behind a
+reverse proxy, with Git LFS, the built-in SSH server, and SSH commit signing.
+The proxy engine is the consumer's choice — Caddy or nginx — via
+`reverseProxy.engine`. All options live under `tce.modules.forgejo.*`; only
+`domain` is required — everything else keeps its common-sense default (the
+regular Forgejo standard values, e.g. `appName = "Forgejo"`,
+`appSlogan = "Beyond coding. We forge."`, `httpPort = 3000`, `sshPort = 22`):
+
+```nix
+# In the modules list:
+nix-modules-catalog.nixosModules.forgejo
+
+# Consumer configuration (only `domain` is required):
+tce.modules.forgejo = {
+  domain = "forge.example.com";
+  # Optional overrides, e.g. an external database:
+  # database = {
+  #   type = "postgres";
+  #   host = "db.internal";
+  #   user = "forgejo";
+  #   passwordFile = "/run/agenix/forgejo-db-password";
+  #   createDatabase = false;
+  # };
+};
+```
+
+### Package version: LTS by default
+
+By default the module runs the LTS package (`pkgs.forgejo-lts`), which
+receives critical and security fixes for roughly 15 months and no breaking
+changes within its major version — the recommended choice for a production
+instance. Consumers who want the newest features can switch to the latest
+stable package; note that each non-LTS major only receives about three
+months of support and may include breaking changes, so read the release
+notes before upgrading:
+
+```nix
+tce.modules.forgejo.package = pkgs.forgejo; # latest stable instead of LTS
+```
+
+TLS certificates are expected at the ACME convention
+`/var/lib/acme/<domain>/{cert.pem,key.pem}` (override via `tls.certFile` /
+`tls.keyFile`). The reverse proxy is engine-neutral: both Caddy and nginx
+ship an equivalent TLS template (HSTS, gzip, websocket-aware proxying to the
+Forgejo backend), so consumers pick their favourite — the proxy can also be
+tuned or disabled via `tce.modules.forgejo.reverseProxy`:
+
+```nix
+tce.modules.forgejo.reverseProxy = {
+  engine = "caddy"; # or "nginx" — default: "caddy"
+  # name, listenAddresses, httpsPort, upstreamAddress also available
+};
+```
+
 ## </> Developing with a local clone
 
 To test uncommitted changes to this repo from a consumer flake (or fork),
@@ -161,6 +219,8 @@ stateVersion)
 - [ ] IDM / Kanidm Services
 - [ ] AI Workloads & Hermes Agent integration
 - [ ] Collaboration modules (Nextcloud, etc.)
+  - [x] Forgejo git forge behind a TLS reverse proxy, Caddy or nginx
+  (`forgejo` module)
   - [ ] Designed as turn-key accelerators for solutions/patterns like a
   "federated Nextcloud Talk stack" (HPB + NATS + TURN):
   [docs/nextcloud-talk-federation.md](docs/nextcloud-talk-federation.md)
